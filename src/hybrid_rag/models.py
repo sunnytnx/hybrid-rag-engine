@@ -1,0 +1,23 @@
+"""Core data structures for documents, hits, and grounded answers."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+
+class RagError(ValueError):
+    """Raised on invalid documents, vectors, or retrieval configuration."""
+
+
+@dataclass(frozen=True)
+class Document:
+    """Indexed document unit with arbitrary filterable metadata."""
+
+    doc_id: str
+    text: str
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.doc_id.strip():
+            raise RagError("doc_id cannot be empty")

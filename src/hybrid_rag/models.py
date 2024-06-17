@@ -21,3 +21,14 @@ class Document:
     def __post_init__(self) -> None:
         if not self.doc_id.strip():
             raise RagError("doc_id cannot be empty")
+
+
+@dataclass(frozen=True)
+class SearchHit:
+    """Ranked retrieval result with provenance score."""
+
+    doc_id: str
+    text: str
+    score: float
+    source: str
+    metadata: dict[str, Any] = field(default_factory=dict)

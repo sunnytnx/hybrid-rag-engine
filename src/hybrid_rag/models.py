@@ -32,3 +32,14 @@ class SearchHit:
     score: float
     source: str
     metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class RAGAnswer:
+    """Grounded answer package with retrieved citations and support score."""
+
+    query: str
+    answer: str
+    citations: tuple[str, ...]
+    hits: tuple[SearchHit, ...]
+    grounding_score: float

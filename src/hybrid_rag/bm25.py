@@ -35,3 +35,26 @@ class BM25Index:
         self._df: Counter[str] = Counter()
         self._doc_lens: dict[str, int] = {}
         self._avg_len: float = 0.0
+
+    def add_documents(self, docs: Sequence[Document]) -> None:
+        for doc in docs:
+            if doc.doc_id in self._docs:
+                self._remove_doc_stats(doc.doc_id)
+            tokens = tokenize(doc.text)
+            counts = Counter(tokens)
+            self._docs[doc.doc_id] = doc
+            self._tf[doc.doc_id] = counts
+            self._doc_lens[doc.doc_id] = len(tokens)
+            for term in counts:
+                self._df[term] += 1
+        total_len = sum(self._doc_lens.values())
+        self._avg_len = (total_len / len(self._docs)) if self._docs else 0.0
+
+    def _remove_doc_stats(self, doc_id: str) -> None:
+        old_counts = self._tf.pop(doc_id, Counter())
+        for term in old_counts:
+            self._df[term] -= 1
+            if self._df[term] <= 0:
+                del self._df[term]
+        self._doc_lens.pop(doc_id, None)
+        self._docs.pop(doc_id, None)

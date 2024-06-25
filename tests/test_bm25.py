@@ -22,3 +22,11 @@ def test_bm25_ranks_exact_keyword_match_highest() -> None:
     assert filtered == []
 
 
+def test_bm25_reindex_and_param_validation() -> None:
+    with pytest.raises(RagError):
+        BM25Index(k1=0.0)
+    idx = BM25Index()
+    idx.add_documents([Document("d1", "alpha beta")])
+    idx.add_documents([Document("d1", "gamma delta")])
+    assert idx.search("alpha") == []
+    assert idx.search("gamma")[0].doc_id == "d1"

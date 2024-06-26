@@ -58,3 +58,22 @@ class HashEmbedder:
         if norm > 0:
             vec = [v / norm for v in vec]
         return vec
+
+
+class VectorIndex:
+    """In-memory dense vector store with metadata filtering and JSON persistence."""
+
+    def __init__(self, embedder: Embedder | None = None) -> None:
+        self.embedder: Embedder = embedder or HashEmbedder()
+        self._docs: dict[str, Document] = {}
+        self._vecs: dict[str, list[float]] = {}
+
+    def add_documents(self, docs: Sequence[Document]) -> None:
+        for doc in docs:
+            self._docs[doc.doc_id] = doc
+            self._vecs[doc.doc_id] = self.embedder.embed(doc.text)
+
+    def vector_for(self, doc_id: str) -> list[float]:
+        if doc_id not in self._vecs:
+            raise RagError(f"Unknown doc_id '{doc_id}'")
+        return self._vecs[doc_id]

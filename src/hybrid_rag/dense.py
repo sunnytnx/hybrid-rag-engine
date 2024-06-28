@@ -77,3 +77,39 @@ class VectorIndex:
         if doc_id not in self._vecs:
             raise RagError(f"Unknown doc_id '{doc_id}'")
         return self._vecs[doc_id]
+
+    def search(
+        self,
+        query: str,
+        top_k: int = 5,
+        metadata_filter: dict[str, object] | None = None,
+    ) -> list[SearchHit]:
+        if top_k <= 0 or not self._docs:
+            return []
+        q_vec = self.embedder.embed(query)
+        hits: list[SearchHit] = []
+        for doc_id, doc in self._docs.items():
+            if metadata_filter and any(doc.metadata.get(k) != v for k, v in metadata_filter.items()):
+                continue
+            sim = cosine_similarity(q_vec, self._vecs[doc_id])
+            hits.append(
+                SearchHit(doc_id=doc_id, text=doc.text, score=sim, source="dense", metadata=doc.metadata)
+            )
+        hits.sort(key=lambda h: h.score, reverse=True)
+        return hits[:top_k]
+
+    def save_json(self, path: str | Path) -> None:
+        payload = [
+            {"doc_id": d.doc_id, "text": d.text, "metadata": d.metadata, "vector": self._vecs[d.doc_id]}
+            for d in self._docs.values()
+        ]
+        Path(path).write_text(json.dumps(payload), encoding="utf-8")
+
+    @classmethod
+    def load_json(cls, path: str | Path, embedder: Embedder | None = None) -> VectorIndex:
+        idx = cls(embedder=embedder)
+        for item in json.loads(Path(path).read_text(encoding="utf-8")):
+            doc = Document(item["doc_id"], item["text"], item.get("metadata", {}))
+            idx._docs[doc.doc_id] = doc
+            idx._vecs[doc.doc_id] = item["vector"]
+        return idx

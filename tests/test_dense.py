@@ -16,3 +16,14 @@ def test_cosine_similarity_and_hash_embedder() -> None:
         cosine_similarity([1.0], [1.0, 2.0])
 
 
+def test_vector_index_persistence_roundtrip(tmp_path: Path) -> None:
+    idx = VectorIndex()
+    idx.add_documents([
+        Document("d1", "Reciprocal rank fusion merges rankings"),
+        Document("d2", "Kubernetes horizontal pod autoscaler"),
+    ])
+    out = tmp_path / "vec.json"
+    idx.save_json(out)
+    loaded = VectorIndex.load_json(out)
+    hits = loaded.search("rank fusion", top_k=1)
+    assert hits[0].doc_id == "d1"

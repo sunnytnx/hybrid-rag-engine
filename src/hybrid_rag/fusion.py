@@ -75,3 +75,33 @@ def mmr_rerank(
             )
         )
     return selected
+
+
+class HybridRetriever:
+    """Unified sparse + dense retriever supporting RRF and MMR reranking."""
+
+    def __init__(self, bm25: BM25Index | None = None, vector: VectorIndex | None = None) -> None:
+        self.bm25 = bm25 or BM25Index()
+        self.vector = vector or VectorIndex()
+
+    def index(self, docs: Sequence[Document]) -> None:
+        self.bm25.add_documents(docs)
+        self.vector.add_documents(docs)
+
+    def retrieve(
+        self,
+        query: str,
+        top_k: int = 5,
+        candidate_k: int = 12,
+        diversify: bool = False,
+        lambda_mult: float = 0.7,
+        metadata_filter: dict[str, object] | None = None,
+    ) -> list[SearchHit]:
+        sparse_hits = self.bm25.search(query, top_k=candidate_k, metadata_filter=metadata_filter)
+        dense_hits = self.vector.search(query, top_k=candidate_k, metadata_filter=metadata_filter)
+        fused = reciprocal_rank_fusion([sparse_hits, dense_hits], top_k=candidate_k if diversify else top_k)
+        if not diversify or not fused:
+            return fused[:top_k]
+        q_vec = self.vector.embedder.embed(query)
+        doc_vecs = {h.doc_id: self.vector.vector_for(h.doc_id) for h in fused}
+        return mmr_rerank(q_vec, fused, doc_vecs, lambda_mult=lambda_mult, top_k=top_k)

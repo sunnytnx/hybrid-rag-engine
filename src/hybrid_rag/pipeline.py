@@ -31,3 +31,27 @@ class GroundedRAGPipeline:
 
     def build_context(self, hits: list[SearchHit]) -> str:
         return "\n".join(f"[{h.doc_id}] {h.text}" for h in hits)
+
+    def compute_grounding(self, answer: str, hits: list[SearchHit]) -> float:
+        ans_tokens = set(tokenize(answer))
+        if not ans_tokens or not hits:
+            return 0.0
+        ctx_tokens = set()
+        for h in hits:
+            ctx_tokens.update(tokenize(h.text))
+            ctx_tokens.add(h.doc_id.lower())
+        return round(len(ans_tokens & ctx_tokens) / len(ans_tokens), 4)
+
+    def ask(self, query: str, top_k: int = 3, diversify: bool = True) -> RAGAnswer:
+        hits = self.retriever.retrieve(query, top_k=top_k, diversify=diversify)
+        context = self.build_context(hits)
+        hits_tuple = tuple(hits)
+        answer = self.generator(query, context, hits_tuple)
+        grounding = self.compute_grounding(answer, hits)
+        return RAGAnswer(
+            query=query,
+            answer=answer,
+            citations=tuple(h.doc_id for h in hits),
+            hits=hits_tuple,
+            grounding_score=grounding,
+        )

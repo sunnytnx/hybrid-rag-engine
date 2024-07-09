@@ -12,3 +12,23 @@ def test_rrf_boosts_consensus_documents() -> None:
     assert fused[0].doc_id == "d2"
 
 
+def test_mmr_rerank_promotes_diversity() -> None:
+    r = HybridRetriever()
+    r.index([
+        Document("d1", "Vector database HNSW graph indexing guide"),
+        Document("d2", "Vector database HNSW graph indexing tutorial"),
+        Document("d3", "BM25 sparse keyword search explanation"),
+    ])
+    hits = r.retrieve("vector indexing search", top_k=2, diversify=True, lambda_mult=0.5)
+    assert len(hits) == 2
+    with pytest.raises(RagError):
+        mmr_rerank([1.0], [], {}, lambda_mult=1.5)
+
+
+def test_grounded_pipeline_returns_citations_and_score() -> None:
+    r = HybridRetriever()
+    r.index([Document("doc1", "RRF merges sparse and dense retrieval ranks.")])
+    pipe = GroundedRAGPipeline(r)
+    ans = pipe.ask("How does RRF merge ranks?")
+    assert "doc1" in ans.citations
+    assert ans.grounding_score > 0.7

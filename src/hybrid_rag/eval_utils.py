@@ -16,3 +16,9 @@ def recall_at_k(hits: Sequence[SearchHit], relevant_ids: set[str], k: int | None
     return len(found) / len(relevant_ids)
 
 
+def reciprocal_rank(hits: Sequence[SearchHit], relevant_ids: set[str]) -> float:
+    """Reciprocal rank of the first relevant document."""
+    for rank, hit in enumerate(hits, start=1):
+        if hit.doc_id in relevant_ids:
+            return 1.0 / rank
+    return 0.0
